@@ -1,0 +1,28 @@
+# Python & Backend Environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.json
+
+# Node & Frontend Builds
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Environment & Local Runtime Artifacts
+.env
+.env.*
+!.env.example
+backend/hiresense.db
+backend/hiresense.db-*
+backend/uploads/*
+backend/quality_report.json
+
+# macOS Metadata
+.DS_Store
+**/.DS_Store
