@@ -14,6 +14,25 @@ export default function LoginPage({ onSuccess, onReplayIntro }) {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [noticeType, setNoticeType] = useState('error');
+  // Hosted deployments return demo_autofill_enabled: false from /api/health.
+  const [demoAutofillEnabled, setDemoAutofillEnabled] = useState(Boolean(import.meta.env.DEV));
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/health')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && typeof data?.demo_autofill_enabled === 'boolean') {
+          setDemoAutofillEnabled(data.demo_autofill_enabled);
+        }
+      })
+      .catch(() => {
+        // Leave default state when health endpoint is unreachable before login.
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (sessionNotice) {
@@ -23,6 +42,7 @@ export default function LoginPage({ onSuccess, onReplayIntro }) {
   }, [sessionNotice]);
 
   const handleDemoFill = () => {
+    if (!demoAutofillEnabled) return;
     clearSessionNotice();
     setEmail(DEMO_CREDENTIALS.email);
     setPassword(DEMO_CREDENTIALS.password);
@@ -158,9 +178,11 @@ export default function LoginPage({ onSuccess, onReplayIntro }) {
               />
               Remember me
             </label>
-            <button type="button" className="plain" onClick={handleDemoFill} disabled={loading}>
-              Demo account <Icon name="chevron" />
-            </button>
+            {demoAutofillEnabled && (
+              <button type="button" className="plain" onClick={handleDemoFill} disabled={loading}>
+                Demo account <Icon name="chevron" />
+              </button>
+            )}
           </div>
 
           <button type="submit" className="primary" disabled={loading}>

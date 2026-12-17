@@ -80,11 +80,35 @@ Copy `backend/.env.example` to `backend/.env` if custom overrides are needed. Wh
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `HIRESENSE_DATABASE_URL` | SQLite connection string | `sqlite:///./hiresense.db` |
-| `HIRESENSE_SECRET_KEY` | Token signing key | Local demo fallback key |
-| `HIRESENSE_CORS_ORIGINS` | Allowed frontend origins | `http://localhost:5173,http://127.0.0.1:5173` |
-| `HIRESENSE_DEMO_EMAIL` / `HIRESENSE_DEMO_PASSWORD` | Recruiter demo credentials | `recruiter@example.com` / `hiresense-demo` |
-| `VITE_API_TARGET` | Vite `/api` proxy target | `http://127.0.0.1:8001` |
+| `HIRESENSE_APP_NAME` | API display title | `HireSense API` |
+| `HIRESENSE_HOSTED` | Enables hosted secret validation and disables demo autofill | `false` |
+| `HIRESENSE_DATA_DIR` | Optional base directory for `hiresense.db` and `uploads/` | `backend/` |
+| `HIRESENSE_DATABASE_URL` | SQLite connection string | `sqlite:///<data_dir>/hiresense.db` |
+| `HIRESENSE_UPLOAD_DIR` | Directory for uploaded resume files | `<data_dir>/uploads` |
+| `HIRESENSE_SECRET_KEY` | JWT signing key (must be >= 32 random chars when hosted) | Local dev fallback key |
+| `HIRESENSE_CORS_ORIGINS` | Allowed local dev origins | `http://localhost:5173,http://127.0.0.1:5173` |
+| `HIRESENSE_DEMO_EMAIL` | Initial recruiter email created when DB is empty | `recruiter@example.com` |
+| `HIRESENSE_DEMO_PASSWORD` | Initial recruiter password (non-default, >= 10 chars when hosted) | `hiresense-demo` |
+| `VITE_API_TARGET` | Vite `/api` proxy target during local development | `http://127.0.0.1:8001` |
+
+---
+
+## Deploying on Render (Single Docker Web Service)
+
+HireSense includes a root multi-stage [Dockerfile](Dockerfile) that compiles the React/Vite frontend using Node.js 22 (`npm ci`) and serves both `/api/*` endpoints and client-side SPA routes from a single-worker FastAPI + Uvicorn server.
+
+1. Push the clean repository to GitHub (`.gitignore` and `.dockerignore` automatically exclude local `.env`, `hiresense.db`, `uploads/`, backups, ZIP files, `node_modules`, and `.venv`).
+2. In Render, create a **New Web Service** connected to the repository and set **Language / Runtime** to **Docker**.
+3. Set **Health Check Path** to `/api/health`.
+4. Configure the required Environment Variables in the Render dashboard before deploying:
+   - `HIRESENSE_HOSTED=true`
+   - `HIRESENSE_SECRET_KEY` — random secret key (`>= 32` characters)
+   - `HIRESENSE_DEMO_EMAIL` — recruiter login email
+   - `HIRESENSE_DEMO_PASSWORD` — strong non-default recruiter password (`>= 10` characters; never commit secrets to GitHub)
+5. **Storage & Database Behavior:**
+   - When starting with an empty database, HireSense idempotently seeds the configured recruiter account, synthetic jobs, applications, and audit dimensions.
+   - **Free-tier notice:** Free Render Web Services use temporary (ephemeral) container storage, so new uploads or changes made on a free hosted instance may be lost after restarts or redeploys.
+   - **Optional persistent disk:** On paid Render plans, attach a Persistent Disk (for example mounted at `/var/data`) and set `HIRESENSE_DATA_DIR=/var/data` so SQLite records and uploaded resumes persist across restarts.
 
 ---
 

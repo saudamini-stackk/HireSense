@@ -1,0 +1,40 @@
+# Version control and build artifacts
+.git
+.gitignore
+**/node_modules
+node_modules
+frontend/dist
+frontend/.vite
+
+# Python environments and caches
+.venv
+venv
+**/__pycache__
+*.py[cod]
+*$py.class
+.pytest_cache
+.coverage
+.coverage.*
+coverage.json
+
+# Secrets, local databases, synthetic uploads, backups, and archives
+.env
+.env.*
+!.env.example
+backend/hiresense.db
+backend/hiresense.db-*
+test_hiresense.db*
+*.db
+*.sqlite
+*.sqlite3
+backend/uploads/*
+backend/quality_report.json
+backups
+**/backups
+*.zip
+HireSense_Final_Submission.zip
+
+# OS metadata
+.DS_Store
+**/.DS_Store
+__MACOSX

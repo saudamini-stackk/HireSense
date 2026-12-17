@@ -19,10 +19,13 @@ from pathlib import Path
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.core.config import BASE_DIR
+from app.core.config import BASE_DIR, DATA_DIR
 from app.models.candidate import Application
 
-REPORT_FILE = BASE_DIR / "quality_report.json"
+# Persist generated quality reports alongside application data when DATA_DIR differs from BASE_DIR,
+# while still loading a bundled report if none has been written to DATA_DIR yet.
+REPORT_FILE = DATA_DIR / "quality_report.json"
+BUNDLED_REPORT_FILE = BASE_DIR / "quality_report.json"
 HISTORICAL_PARSING_BASELINE_PCT = 71.0
 HISTORICAL_PARSING_FAILURE_BASELINE_PCT = 29.0
 TEST_TIMEOUT_SECONDS = 90
@@ -383,9 +386,14 @@ def load_saved_report(db: Session) -> dict:
     cfg = compute_cfg_metadata()
     parsing = compute_parsing_reliability(db)
 
-    if REPORT_FILE.exists():
+    report_path = (
+        REPORT_FILE
+        if REPORT_FILE.exists()
+        else (BUNDLED_REPORT_FILE if BUNDLED_REPORT_FILE.exists() else None)
+    )
+    if report_path is not None:
         try:
-            saved = json.loads(REPORT_FILE.read_text(encoding="utf-8"))
+            saved = json.loads(report_path.read_text(encoding="utf-8"))
             tests_by_name = {tc["name"]: tc for tc in saved.get("test_cases", [])}
             saved["cfg"] = cfg
             saved["independent_paths"] = _enrich_paths(tests_by_name)
@@ -445,8 +453,15 @@ def run_automated_test_suite(db: Session, *, triggered_by: str) -> dict:
 
             env = os.environ.copy()
             env["COVERAGE_FILE"] = str(cov_data_file)
-            # Ensure tests only run inside their isolated conftest temp DB
             env["PYTHONPATH"] = str(BASE_DIR)
+            # Always isolate hosted test runs from hosted config, secrets, and storage paths.
+            env["HIRESENSE_HOSTED"] = "false"
+            env.pop("HIRESENSE_DATA_DIR", None)
+            env["HIRESENSE_DATABASE_URL"] = f"sqlite:///{tmp_path / 'isolated_quality.db'}"
+            env["HIRESENSE_UPLOAD_DIR"] = str(tmp_path / "isolated_uploads")
+            env["HIRESENSE_SECRET_KEY"] = "hiresense-isolated-test-runner-key-32-chars"
+            env["HIRESENSE_DEMO_EMAIL"] = "recruiter@example.com"
+            env["HIRESENSE_DEMO_PASSWORD"] = "hiresense-isolated-test-pass"
 
             test_cmd = [
                 sys.executable,
